@@ -107,6 +107,17 @@ CREATE TABLE policies(
 );
 CREATE INDEX idx_policies_deleted_at ON policies(deleted_at);
 
+-- anthill-extensions: per-node activity/audit log.
+CREATE TABLE node_events(
+  id integer PRIMARY KEY AUTOINCREMENT,
+  node_id integer NOT NULL,
+  type text,
+  detail text,
+  created_at datetime
+);
+CREATE INDEX idx_node_events_node_id ON node_events(node_id);
+CREATE INDEX idx_node_events_type ON node_events(type);
+
 CREATE TABLE database_versions(
   id integer PRIMARY KEY,
   version text NOT NULL,

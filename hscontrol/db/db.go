@@ -781,6 +781,33 @@ WHERE user_id IS NULL
 				},
 				Rollback: func(db *gorm.DB) error { return nil },
 			},
+			{
+				// anthill-extensions: per-node activity/audit log.
+				ID: "202507061200-node-events",
+				Migrate: func(tx *gorm.DB) error {
+					if err := tx.AutoMigrate(&types.NodeEvent{}); err != nil {
+						return err
+					}
+
+					// AutoMigrate emits the indexes with backticked
+					// identifiers; recreate them without backticks so the
+					// stored schema matches schema.sql (squibble compares
+					// index DDL literally).
+					for _, sql := range []string{
+						`DROP INDEX IF EXISTS "idx_node_events_node_id"`,
+						`DROP INDEX IF EXISTS "idx_node_events_type"`,
+						`CREATE INDEX idx_node_events_node_id ON node_events(node_id)`,
+						`CREATE INDEX idx_node_events_type ON node_events(type)`,
+					} {
+						if err := tx.Exec(sql).Error; err != nil {
+							return err
+						}
+					}
+
+					return nil
+				},
+				Rollback: func(db *gorm.DB) error { return nil },
+			},
 		},
 	)
 
@@ -792,6 +819,10 @@ WHERE user_id IS NULL
 			&types.APIKey{},
 			&types.Node{},
 			&types.Policy{},
+			// anthill-extensions: per-node activity/audit log. Also created on
+			// upgrade by the 202507061200-node-events migration; listed here so
+			// fresh databases (which run InitSchema and skip migrations) get it.
+			&types.NodeEvent{},
 		)
 		if err != nil {
 			return err
@@ -807,6 +838,9 @@ WHERE user_id IS NULL
 			`DROP INDEX IF EXISTS "idx_name_provider_identifier"`,
 			`DROP INDEX IF EXISTS "idx_name_no_provider_identifier"`,
 			`DROP INDEX IF EXISTS "idx_pre_auth_keys_prefix"`,
+			// anthill-extensions: node_events indexes (GORM-created with backticks).
+			`DROP INDEX IF EXISTS "idx_node_events_node_id"`,
+			`DROP INDEX IF EXISTS "idx_node_events_type"`,
 		}
 
 		for _, dropSQL := range dropIndexes {
@@ -825,6 +859,9 @@ WHERE user_id IS NULL
 			`CREATE UNIQUE INDEX idx_name_provider_identifier ON users(name, provider_identifier)`,
 			`CREATE UNIQUE INDEX idx_name_no_provider_identifier ON users(name) WHERE provider_identifier IS NULL`,
 			`CREATE UNIQUE INDEX idx_pre_auth_keys_prefix ON pre_auth_keys(prefix) WHERE prefix IS NOT NULL AND prefix != ''`,
+			// anthill-extensions: node_events indexes without backticks.
+			`CREATE INDEX idx_node_events_node_id ON node_events(node_id)`,
+			`CREATE INDEX idx_node_events_type ON node_events(type)`,
 		}
 
 		for _, indexSQL := range indexes {

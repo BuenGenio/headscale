@@ -582,6 +582,10 @@ func (h *Headscale) createRouter(grpcMux *grpcRuntime.ServeMux) *chi.Mux {
 
 	r.Route("/api", func(r chi.Router) {
 		r.Use(h.httpAuthenticationMiddleware)
+		// anthill-extensions: hand-written read-only endpoint (avoids a proto
+		// regen), registered before the gRPC-gateway catch-all so chi routes it
+		// with precedence over the wildcard.
+		r.Get("/v1/node/{id}/activity", h.NodeActivityHandler)
 		r.HandleFunc("/v1/*", grpcMux.ServeHTTP)
 	})
 	// Ping response endpoint: receives HEAD from clients responding

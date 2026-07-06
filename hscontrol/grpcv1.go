@@ -296,6 +296,9 @@ func (api headscaleV1APIServer) RegisterNode(
 	// Send both changes. Empty changes are ignored by [Headscale.Change].
 	api.h.Change(nodeChange, routeChange)
 
+	// anthill-extensions: record activity/audit event.
+	api.h.state.RecordNodeEvent(node.ID(), types.NodeEventRegistered, node.Hostname())
+
 	return &v1.RegisterNodeResponse{Node: node.Proto()}, nil
 }
 
@@ -354,6 +357,9 @@ func (api headscaleV1APIServer) SetTags(
 
 	api.h.Change(nodeChange)
 
+	// anthill-extensions: record activity/audit event.
+	api.h.state.RecordNodeEvent(types.NodeID(request.GetNodeId()), types.NodeEventTagsSet, strings.Join(request.GetTags(), ", "))
+
 	log.Trace().
 		Caller().
 		EmbedObject(node).
@@ -398,6 +404,9 @@ func (api headscaleV1APIServer) SetApprovedRoutes(
 
 	// Always propagate node changes from [state.State.SetApprovedRoutes]
 	api.h.Change(nodeChange)
+
+	// anthill-extensions: record activity/audit event.
+	api.h.state.RecordNodeEvent(types.NodeID(request.GetNodeId()), types.NodeEventRoutesApproved, strings.Join(util.PrefixesToString(newApproved), ", "))
 
 	proto := node.Proto()
 	// Populate [types.Node.SubnetRoutes] with [tailcfg.Node.PrimaryRoutes] to ensure it includes only the
@@ -493,6 +502,9 @@ func (api headscaleV1APIServer) ExpireNode(
 	// TODO(kradalby): Ensure that both the selfupdate and peer updates are sent
 	api.h.Change(nodeChange)
 
+	// anthill-extensions: record activity/audit event.
+	api.h.state.RecordNodeEvent(types.NodeID(request.GetNodeId()), types.NodeEventExpired, "")
+
 	log.Trace().
 		Caller().
 		EmbedObject(node).
@@ -513,6 +525,9 @@ func (api headscaleV1APIServer) RenameNode(
 
 	// TODO(kradalby): investigate if we need selfupdate
 	api.h.Change(nodeChange)
+
+	// anthill-extensions: record activity/audit event.
+	api.h.state.RecordNodeEvent(types.NodeID(request.GetNodeId()), types.NodeEventRenamed, request.GetNewName())
 
 	log.Trace().
 		Caller().

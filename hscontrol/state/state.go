@@ -1377,6 +1377,19 @@ func healthSetter(healthy bool) UpdateNodeFunc {
 	}
 }
 
+// RecordNodeEvent stores an activity/audit record for a node
+// (anthill-extensions). Best-effort: failures are logged and swallowed so
+// recording an event never fails the parent operation.
+func (s *State) RecordNodeEvent(nodeID types.NodeID, typ types.NodeEventType, detail string) {
+	hsdb.RecordNodeEvent(s.db.DB, nodeID, typ, detail)
+}
+
+// ListNodeEvents returns the most recent activity events for a node, newest
+// first (anthill-extensions).
+func (s *State) ListNodeEvents(nodeID types.NodeID, limit int) ([]types.NodeEvent, error) {
+	return s.db.ListNodeEvents(nodeID, limit)
+}
+
 // ValidateAPIKey checks if an API key is valid and active.
 func (s *State) ValidateAPIKey(keyStr string) (bool, error) {
 	return s.db.ValidateAPIKey(keyStr)
