@@ -162,6 +162,16 @@ func generateDNSConfig(
 		}
 	}
 
+	// anthill-extensions: advertise the node's FQDN as cert-eligible so the
+	// client offers `tailscale cert` and drives DNS-01 via /machine/set-dns.
+	if cfg.ACMEDNS.Enabled {
+		if fqdn, err := node.GetFQDN(cfg.BaseDomain); err == nil {
+			// GetFQDN is fully-qualified with a trailing dot; ACME identifiers
+			// and the client's cert-domain match must not have it.
+			dnsConfig.CertDomains = []string{strings.TrimSuffix(fqdn, ".")}
+		}
+	}
+
 	return dnsConfig
 }
 

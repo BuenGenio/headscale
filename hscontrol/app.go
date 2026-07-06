@@ -27,6 +27,7 @@ import (
 	grpcRuntime "github.com/grpc-ecosystem/grpc-gateway/v2/runtime"
 	"github.com/juanfont/headscale"
 	v1 "github.com/juanfont/headscale/gen/go/headscale/v1"
+	"github.com/juanfont/headscale/hscontrol/acmedns"
 	"github.com/juanfont/headscale/hscontrol/capver"
 	"github.com/juanfont/headscale/hscontrol/db"
 	"github.com/juanfont/headscale/hscontrol/derp"
@@ -107,6 +108,10 @@ type Headscale struct {
 	extraRecordMan *dns.ExtraRecordsMan
 	authProvider   AuthProvider
 	mapBatcher     *mapper.Batcher
+
+	// acmeDNSWriter fulfils ACME DNS-01 challenges for `tailscale cert`
+	// (anthill-extensions); nil when acme_dns is disabled.
+	acmeDNSWriter acmedns.Writer
 
 	clientStreamsOpen sync.WaitGroup
 }
@@ -197,6 +202,16 @@ func NewHeadscale(cfg *types.Config) (*Headscale, error) {
 	}
 
 	app.authProvider = authProvider
+
+	// anthill-extensions: enable ACME DNS-01 fulfilment for `tailscale cert`.
+	if cfg.ACMEDNS.Enabled && strings.EqualFold(cfg.ACMEDNS.Provider, "cloudflare") {
+		zone := cfg.ACMEDNS.Zone
+		if zone == "" {
+			zone = acmedns.ZoneFromBaseDomain(cfg.BaseDomain)
+		}
+		app.acmeDNSWriter = acmedns.NewCloudflare(cfg.ACMEDNS.CloudflareAPIToken, zone)
+		log.Info().Str("zone", zone).Msg("ACME DNS-01 fulfilment enabled (set-dns)")
+	}
 
 	if app.cfg.TailcfgDNSConfig != nil && app.cfg.TailcfgDNSConfig.Proxied { // if MagicDNS
 		// TODO(kradalby): revisit why this takes a list.

@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -185,7 +186,8 @@ func (h *Headscale) NoiseUpgradeHandler(
 		// client sends a [tailcfg.SetDNSRequest] to this endpoints and expect
 		// the server to create or update this DNS record "somewhere".
 		// It is typically a TXT record for an ACME challenge.
-		r.Post("/set-dns", ns.NotImplementedHandler)
+		// anthill-extensions: fulfil the DNS-01 challenge for `tailscale cert`.
+		r.Post("/set-dns", ns.SetDNSHandler)
 
 		// A patch of [tailcfg.SetDeviceAttributesRequest] to update device attributes.
 		// We currently do not support device attributes.
@@ -813,4 +815,76 @@ func (ns *noiseServer) getAndValidateNode(mapRequest tailcfg.MapRequest) (types.
 	}
 
 	return nv, nil
+}
+
+// SetDNSHandler handles a client's SetDNS request (anthill-extensions), used by
+// `tailscale cert` to publish an ACME DNS-01 challenge. It writes the requested
+// TXT record to the base domain's DNS provider. Listens in /machine/set-dns
+// over Noise.
+func (ns *noiseServer) SetDNSHandler(writer http.ResponseWriter, req *http.Request) {
+	if req.Method != http.MethodPost {
+		httpError(writer, errMethodNotAllowed)
+		return
+	}
+
+	body, err := io.ReadAll(req.Body)
+	if err != nil {
+		httpError(writer, err)
+		return
+	}
+
+	var sdReq tailcfg.SetDNSRequest
+	if err := json.Unmarshal(body, &sdReq); err != nil {
+		httpError(writer, err)
+		return
+	}
+
+	if ns.headscale.acmeDNSWriter == nil {
+		httpError(writer, NewHTTPError(http.StatusNotImplemented, "acme dns is not configured", nil))
+		return
+	}
+
+	// Validate the node owns this Noise session: look it up by NodeKey and
+	// confirm it matches the MachineKey negotiated for this connection (mirrors
+	// getAndValidateNode).
+	node, ok := ns.headscale.state.GetNodeByNodeKey(sdReq.NodeKey)
+	if !ok {
+		httpError(writer, NewHTTPError(http.StatusUnauthorized, "unknown node", nil))
+		return
+	}
+	if ns.machineKey != node.MachineKey() {
+		httpError(writer, NewHTTPError(http.StatusForbidden, "machine key mismatch", nil))
+		return
+	}
+
+	// Only permit a TXT challenge for the node's own FQDN.
+	fqdn, err := node.GetFQDN(ns.headscale.cfg.BaseDomain)
+	if err != nil {
+		httpError(writer, err)
+		return
+	}
+	fqdn = strings.TrimSuffix(fqdn, ".") // GetFQDN is fully-qualified with a trailing dot
+	name := strings.TrimSuffix(sdReq.Name, ".")
+	expected := "_acme-challenge." + fqdn
+	if !strings.EqualFold(name, expected) || !strings.EqualFold(sdReq.Type, "TXT") {
+		httpError(writer, NewHTTPError(http.StatusForbidden, "record not permitted", nil))
+		return
+	}
+
+	if err := ns.headscale.acmeDNSWriter.SetTXT(req.Context(), name, sdReq.Value); err != nil {
+		log.Error().Err(err).Str("name", name).Msg("failed to publish ACME DNS-01 challenge")
+		httpError(writer, NewHTTPError(http.StatusBadGateway, "failed to write dns challenge", err))
+		return
+	}
+
+	log.Info().Str("node", node.Hostname()).Str("name", name).Msg("published ACME DNS-01 challenge")
+
+	respBody, err := json.Marshal(tailcfg.SetDNSResponse{})
+	if err != nil {
+		httpError(writer, err)
+		return
+	}
+	writer.Header().Set("Content-Type", "application/json")
+	writer.WriteHeader(http.StatusOK)
+	_, _ = writer.Write(respBody)
 }
