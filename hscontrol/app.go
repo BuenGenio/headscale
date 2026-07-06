@@ -495,6 +495,9 @@ func (h *Headscale) createRouter(grpcMux *grpcRuntime.ServeMux) *mux.Router {
 
 	apiRouter := router.PathPrefix("/api").Subrouter()
 	apiRouter.Use(h.httpAuthenticationMiddleware)
+	// anthill-extensions: hand-written read-only endpoint (avoids a proto regen),
+	// registered before the gRPC-gateway catch-all so it takes precedence.
+	apiRouter.HandleFunc("/v1/node/{id}/activity", h.NodeActivityHandler).Methods(http.MethodGet)
 	apiRouter.PathPrefix("/v1/").HandlerFunc(grpcMux.ServeHTTP)
 
 	router.PathPrefix("/").HandlerFunc(notFoundHandler)

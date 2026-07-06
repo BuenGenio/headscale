@@ -718,6 +718,14 @@ AND auth_key_id NOT IN (
 				},
 				Rollback: func(db *gorm.DB) error { return nil },
 			},
+			{
+				// anthill-extensions: per-node activity/audit log.
+				ID: "202507060001",
+				Migrate: func(tx *gorm.DB) error {
+					return tx.AutoMigrate(&types.NodeEvent{})
+				},
+				Rollback: func(db *gorm.DB) error { return nil },
+			},
 		},
 	)
 

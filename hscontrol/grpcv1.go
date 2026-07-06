@@ -290,6 +290,11 @@ func (api headscaleV1APIServer) RegisterNode(
 		api.h.nodeNotifier.NotifyAll(ctx, types.UpdatePeerChanged(node.ID))
 	}
 
+	_ = api.h.db.Write(func(tx *gorm.DB) error {
+		db.RecordNodeEvent(tx, node.ID, types.NodeEventRegistered, node.Hostname)
+		return nil
+	})
+
 	return &v1.RegisterNodeResponse{Node: node.Proto()}, nil
 }
 
@@ -327,6 +332,8 @@ func (api headscaleV1APIServer) SetTags(
 		if err != nil {
 			return nil, err
 		}
+
+		db.RecordNodeEvent(tx, types.NodeID(request.GetNodeId()), types.NodeEventTagsSet, strings.Join(request.GetTags(), ", "))
 
 		return db.GetNodeByID(tx, types.NodeID(request.GetNodeId()))
 	})
@@ -374,6 +381,8 @@ func (api headscaleV1APIServer) SetApprovedRoutes(
 		if err != nil {
 			return nil, err
 		}
+
+		db.RecordNodeEvent(tx, types.NodeID(request.GetNodeId()), types.NodeEventRoutesApproved, strings.Join(util.PrefixesToString(routes), ", "))
 
 		return db.GetNodeByID(tx, types.NodeID(request.GetNodeId()))
 	})
@@ -441,6 +450,8 @@ func (api headscaleV1APIServer) ExpireNode(
 			now,
 		)
 
+		db.RecordNodeEvent(tx, types.NodeID(request.GetNodeId()), types.NodeEventExpired, "")
+
 		return db.GetNodeByID(tx, types.NodeID(request.GetNodeId()))
 	})
 	if err != nil {
@@ -477,6 +488,8 @@ func (api headscaleV1APIServer) RenameNode(
 		if err != nil {
 			return nil, err
 		}
+
+		db.RecordNodeEvent(tx, types.NodeID(request.GetNodeId()), types.NodeEventRenamed, request.GetNewName())
 
 		return db.GetNodeByID(tx, types.NodeID(request.GetNodeId()))
 	})
