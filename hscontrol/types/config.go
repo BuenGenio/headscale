@@ -98,6 +98,19 @@ type Config struct {
 	Policy PolicyConfig
 
 	Tuning Tuning
+
+	// ACMEDNS (anthill-extensions) enables tailscale-client HTTPS certs for
+	// MagicDNS names by fulfilling ACME DNS-01 challenges via the control server.
+	ACMEDNS ACMEDNSConfig
+}
+
+// ACMEDNSConfig configures fulfilment of ACME DNS-01 challenges (for
+// `tailscale cert`) by writing TXT records to the base domain's DNS provider.
+type ACMEDNSConfig struct {
+	Enabled            bool   `mapstructure:"enabled"`
+	Provider           string `mapstructure:"provider"`
+	CloudflareAPIToken string `mapstructure:"cloudflare_api_token"`
+	Zone               string `mapstructure:"zone"`
 }
 
 type DNSConfig struct {
@@ -927,6 +940,13 @@ func LoadServerConfig() (*Config, error) {
 
 		UnixSocket:           viper.GetString("unix_socket"),
 		UnixSocketPermission: util.GetFileMode("unix_socket_permission"),
+
+		ACMEDNS: ACMEDNSConfig{
+			Enabled:            viper.GetBool("acme_dns.enabled"),
+			Provider:           viper.GetString("acme_dns.provider"),
+			CloudflareAPIToken: viper.GetString("acme_dns.cloudflare_api_token"),
+			Zone:               viper.GetString("acme_dns.zone"),
+		},
 
 		OIDC: OIDCConfig{
 			OnlyStartIfOIDCIsAvailable: viper.GetBool(
