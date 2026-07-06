@@ -358,6 +358,7 @@ func (ns *noiseServer) NoiseSetDNSHandler(writer http.ResponseWriter, req *http.
 		httpError(writer, err)
 		return
 	}
+	fqdn = strings.TrimSuffix(fqdn, ".") // GetFQDN is fully-qualified with a trailing dot
 	name := strings.TrimSuffix(sdReq.Name, ".")
 	expected := "_acme-challenge." + fqdn
 	if !strings.EqualFold(name, expected) || !strings.EqualFold(sdReq.Type, "TXT") {
