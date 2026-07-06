@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -130,11 +131,48 @@ func (c *Cloudflare) SetTXT(ctx context.Context, name, value string) error {
 			fmt.Sprintf("/zones/%s/dns_records/%s", c.zoneID, r.ID), nil, nil)
 	}
 
-	return c.do(ctx, http.MethodPost,
+	if err := c.do(ctx, http.MethodPost,
 		fmt.Sprintf("/zones/%s/dns_records", c.zoneID),
 		map[string]any{"type": "TXT", "name": name, "content": value, "ttl": 60},
 		nil,
-	)
+	); err != nil {
+		return err
+	}
+
+	// Block until the record is actually resolvable, so the client doesn't ask
+	// Let's Encrypt to validate before the challenge has propagated (which marks
+	// the ACME order invalid). We poll Cloudflare's own resolver, which reflects
+	// CF-hosted records almost immediately.
+	return waitForTXT(ctx, name, value)
+}
+
+// waitForTXT polls public DNS (1.1.1.1) until `name` has a TXT record equal to
+// `value`, or the context/deadline expires.
+func waitForTXT(ctx context.Context, name, value string) error {
+	resolver := &net.Resolver{
+		PreferGo: true,
+		Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+			d := net.Dialer{Timeout: 5 * time.Second}
+			return d.DialContext(ctx, network, "1.1.1.1:53")
+		},
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	defer cancel()
+
+	for {
+		txts, _ := resolver.LookupTXT(ctx, name)
+		for _, t := range txts {
+			if t == value {
+				return nil
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("timed out waiting for TXT %q to propagate", name)
+		case <-time.After(2 * time.Second):
+		}
+	}
 }
 
 // ZoneFromBaseDomain derives a registrable zone from a MagicDNS base domain by
