@@ -10,7 +10,7 @@ import (
 // communicate what just happened.
 type AuthSuccessResult struct {
 	// Title is the browser tab / page title,
-	// e.g. "Headscale - Node Registered".
+	// e.g. "Antscale - Node Registered".
 	Title string
 
 	// Heading is the bold green text inside the success box,
@@ -47,10 +47,10 @@ func AuthSuccess(result AuthSuccessResult) *elem.Element {
 			headscaleLogo(),
 			box,
 			H2(elem.Text("Getting started")),
-			P(elem.Text("Check out the documentation to learn more about headscale and Tailscale:")),
+			P(elem.Text("Check out the documentation to learn more about antscale and Tailscale:")),
 			Ul(
 				elem.Li(nil,
-					externalLink("https://headscale.net/stable/", "Headscale documentation"),
+					externalLink("https://headscale.net/stable/", "Antscale documentation"),
 				),
 				elem.Li(nil,
 					externalLink("https://tailscale.com/docs", "Tailscale docs"),

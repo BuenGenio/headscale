@@ -7,7 +7,7 @@ import (
 func Windows(url string) *elem.Element {
 	return HtmlStructure(
 		elem.Title(nil,
-			elem.Text("headscale - Windows"),
+			elem.Text("antscale - Windows"),
 		),
 		mdTypesetBody(
 			headscaleLogo(),
@@ -18,7 +18,7 @@ func Windows(url string) *elem.Element {
 				elem.Text(" and install it."),
 			),
 			P(
-				elem.Text("Open a Command Prompt or PowerShell and use Tailscale's login command to connect with headscale:"),
+				elem.Text("Open a Command Prompt or PowerShell and use Tailscale's login command to connect with antscale:"),
 			),
 			Pre(PreCode("tailscale login --login-server "+url)),
 			pageFooter(),

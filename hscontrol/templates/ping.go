@@ -57,7 +57,7 @@ func PingPage(query string, result *PingResult, nodes []ConnectedNode) *elem.Ele
 	children = append(children, pageFooter())
 
 	return HtmlStructure(
-		elem.Title(nil, elem.Text("Ping Node - Headscale")),
+		elem.Title(nil, elem.Text("Ping Node - Antscale")),
 		mdTypesetBody(children...),
 	)
 }

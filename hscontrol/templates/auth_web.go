@@ -9,7 +9,7 @@ import (
 // It is used by both the registration and auth-approve web handlers.
 func AuthWeb(title, description, command string) *elem.Element {
 	return HtmlStructure(
-		elem.Title(nil, elem.Text(title+" - Headscale")),
+		elem.Title(nil, elem.Text(title+" - Antscale")),
 		mdTypesetBody(
 			headscaleLogo(),
 			H1(elem.Text(title)),

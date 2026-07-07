@@ -76,7 +76,7 @@ func RegisterConfirm(info RegisterConfirmInfo) *elem.Element {
 	)
 
 	return HtmlStructure(
-		elem.Title(nil, elem.Text("Headscale - Confirm node registration")),
+		elem.Title(nil, elem.Text("Antscale - Confirm node registration")),
 		mdTypesetBody(
 			headscaleLogo(),
 			H2(elem.Text("Confirm node registration")),
